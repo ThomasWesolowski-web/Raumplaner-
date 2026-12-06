@@ -54,6 +54,8 @@ header{background:var(--hd);color:#f2f4f6;display:flex;align-items:center;gap:8p
 .chips .play{background:#15181d;color:#fff}
 #hint{position:absolute;left:50%;top:62px;transform:translateX(-50%);background:#15181dcc;color:#fff;font-size:13px;font-weight:600;padding:7px 12px;border-radius:10px;pointer-events:none;transition:opacity .6s;text-align:center;width:max-content;max-width:92%}
 #hint.off{opacity:0}
+#pbar{position:absolute;left:10px;right:10px;bottom:64px;display:flex;gap:8px;align-items:center;background:#15181de6;color:#fff;border-radius:14px;padding:10px;backdrop-filter:blur(6px);z-index:5}#pbar[hidden]{display:none}#pbar .btn{min-height:40px;padding:0 12px}#pbar .btn:not(.pri){background:#2a2f37;border-color:#3a4049;color:#fff}.pt2{flex:1}.pt2 b{display:block;font-size:14px;margin-bottom:6px}.bar{display:block;height:6px;border-radius:3px;background:#ffffff33;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px}.gal figure{flex:0 0 100%;margin:0;scroll-snap-align:center}.gal figcaption{font-weight:700;margin:6px 0 0}
 body.full header,body.full #sheet{display:none}body.full #app{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
 .fab.ex{background:var(--acc)}
 #load{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mut);font-weight:600}
@@ -64,9 +66,10 @@ body.full header,body.full #sheet{display:none}body.full #app{grid-template-rows
 <canvas id="cv" aria-label="3D-Rundgang durch das Dachgeschoss"></canvas>
 <div id="load">Rundgang wird geladen …</div>
 <div class="ov vseg" role="group" aria-label="Ansicht"><button data-act="mode" data-v="tour" class="on">Rundgang</button><button data-act="mode" data-v="doll">Übersicht</button></div>
-<div class="ov tr"><button class="fab" data-act="full" id="fullBtn" aria-label="Vollbild"></button><button class="fab" data-act="night" aria-label="Tag oder Abend" id="nightBtn"></button><button class="fab" data-act="shot" aria-label="Ansicht als Bild"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
+<div class="ov tr"><button class="fab" data-act="full" id="fullBtn" aria-label="Vollbild"></button><button class="fab" data-act="night" aria-label="Tag oder Abend" id="nightBtn"></button><button class="fab" data-act="real" aria-label="Realistisches Foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Foto</button><button class="fab" data-act="shot" aria-label="Ansicht als Bild"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
 <div id="hint">Ziehen = umschauen · Boden antippen = hingehen · Wand antippen = gestalten</div>
 <div class="ov chips" id="chips"></div>
+<div id="pbar" hidden><div class="pt2"><b id="ptxt">Szene wird vorbereitet …</b><span class="bar"><i id="pfill"></i></span></div><button class="btn pri" data-act="pfin">Fertig</button><button class="btn" data-act="pstop">Abbrechen</button></div>
 </main>
 
 <style>
@@ -178,7 +181,7 @@ header{grid-column:1/-1}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>setTimeout(function(){if(!window.RP_OK){var l=document.getElementById('load');if(l)l.textContent='Die 3D-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen und neu laden.'}},15000)</script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js","three-mesh-bvh/":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js","xatlas-web":"https://cdn.jsdelivr.net/npm/xatlas-web@0.1.0/+esm"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -502,7 +505,7 @@ const orbit=(()=>{let ptrs=new Map(),gest=null;const ray=new THREE.Raycaster(),n
  const setN=e=>{const r=cv.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam)};
  const pick=e=>{setN(e);const h=ray.intersectObjects([roomG,archG,itG],true)[0];if(!h)return null;let o=h.object;while(o&&!o.userData.pick)o=o.parent;return o?{...o.userData.pick,p:h.point}:null};
  const floorPt=e=>{setN(e);return ray.ray.intersectPlane(plane,hit)?{x:hit.x,z:hit.z}:null};
- cv.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});hideHint();stopAuto();if(anim&&anim.k==='walk'&&mode==='tour'){anim=null}
+ cv.addEventListener('pointerdown',e=>{if(photo)return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});hideHint();stopAuto();if(anim&&anim.k==='walk'&&mode==='tour'){anim=null}
   if(ptrs.size===1){const h=pick(e);gest={k:'tap',h,sx:e.clientX,sy:e.clientY,t:performance.now(),moved:false};
    if(h&&h.item&&h.item===selId){const p=floorPt(e),it=item(selId);if(p&&it){gest={k:'drag',it,dx:it.x-p.x,dz:it.z-p.z,r:roomAt(it.x,it.z),moved:false};c.enabled=false}}
    try{cv.setPointerCapture(e.pointerId)}catch(_){}}
@@ -556,8 +559,29 @@ function keyMove(dt){if(mode!=='tour'||!keys.size||anim)return;let f=0,s=0;if(ke
  if(ok&&b){const[cx,cz]=clampWalk(b,nx,nz);const inDoor=Math.hypot(cx-nx,cz-nz)>.01&&DOORS.some(d=>d.ax==='z'?Math.abs(nz-d.at)<.35&&nx>d.c0&&nx<d.c1:Math.abs(nx-d.at)<.35&&nz>d.c0&&nz<d.c1);eye.x=inDoor?nx:cx;eye.z=inDoor?nz:cz}applyCam()}
 new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();inv()}).observe(view);
 let last_t=performance.now();
-function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last_t)/1000);last_t=t;if(anim){step(dt);dirty=true}keyMove(dt);if(mode==='doll'&&orbit.enabled&&orbit.update())dirty=true;if(dirty){ren.render(scene,cam);dirty=false}}
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last_t)/1000);last_t=t;if(photo){photoStep();return}if(anim){step(dt);dirty=true}keyMove(dt);if(mode==='doll'&&orbit.enabled&&orbit.update())dirty=true;if(dirty){ren.render(scene,cam);dirty=false}}
 let hintT=setTimeout(hideHint,9000);function hideHint(){$('#hint').classList.add('off')}
+
+/* ================= Realistische Fotos (Pathtracing) ================= */
+let photo=null,ptMod=null;
+async function loadPT(){if(!ptMod)ptMod=await import('three-gpu-pathtracer');return ptMod}
+function setBar(t,f){$('#pbar').hidden=false;$('#ptxt').textContent=t;$('#pfill').style.width=Math.round(Math.min(1,f)*100)+'%'}
+async function shootPhoto(target,label){
+ setBar((label?label+': ':'')+'Szene wird vorbereitet …',0);await new Promise(r=>setTimeout(r,60));
+ let mod;try{mod=await loadPT()}catch(e){$('#pbar').hidden=true;throw e}
+ const night=!!S.ui.night,hid=[];scene.traverse(o=>{if(o.visible&&(o.isLine||o.isLineSegments||(o.isMesh&&o.material&&o.material.isMeshBasicMaterial))){hid.push(o);o.visible=false}});
+ const env0=scene.environment,bg0=scene.background,ex0=ren.toneMappingExposure,pr0=ren.getPixelRatio();let g;
+ try{g=new mod.GradientEquirectTexture();g.topColor.set(night?0x0d1626:0x7fb0e6);g.bottomColor.set(night?0x121212:0xb7ad9f);if(g.exponent!==undefined)g.exponent=2;g.update()}catch(e){g=SKY[night?1:0]}
+ scene.environment=g;scene.background=g;ren.toneMappingExposure=(S.ui.exp||1)*(night?1.6:2.6);ren.setPixelRatio(Math.min(pr0,innerWidth<700?1:1.5));
+ const restore=()=>{try{pt.dispose()}catch(e){}hid.forEach(o=>o.visible=true);scene.environment=env0;scene.background=bg0;ren.toneMappingExposure=ex0;ren.setPixelRatio(pr0);const w=view.clientWidth,h=view.clientHeight;ren.setSize(w,h,false);$('#pbar').hidden=true;inv()};
+ let pt;try{pt=new mod.WebGLPathTracer(ren);pt.tiles.set(2,2);pt.bounces=5;pt.minSamples=1;pt.fadeDuration=0;pt.renderDelay=0;pt.filterGlossyFactor=.5;scene.updateMatrixWorld(true);pt.setScene(scene,cam)}catch(e){restore();throw e}
+ return new Promise(res=>{photo={pt,target,label,t0:performance.now(),done:(keep)=>{const url=keep?cv.toDataURL('image/jpeg',.92):null;photo=null;restore();res(url)}}})}
+function photoStep(){const p=photo;try{p.pt.renderSample()}catch(e){console.error(e);p.done(false);toast('Die Bildberechnung ist abgebrochen.');return}const n=p.pt.samples||0;setBar(`${p.label?p.label+': ':''}Realistisches Bild … ${Math.round(Math.min(1,n/p.target)*100)} %`,n/p.target);if(n>=p.target)p.done(true)}
+async function onePhoto(){try{const u=await shootPhoto(S.ui.q==='hoch'?300:90);if(u)dlg('Realistisches Bild',`<img src="${u}" alt="Realistisch berechnetes Bild der Ansicht"><p class="note">Bild gedrückt halten bzw. rechts klicken, um es zu sichern oder zu teilen.</p>`)}catch(e){console.error(e);ptFail()}}
+async function photoTour(){const out=[],save={...eye},m=mode;try{for(const id of['flur','wohn','schlaf','bad']){const r=RM[id],v=r.vp;mode='tour';orbit.enabled=false;edgeG.visible=false;Object.assign(eye,{x:v.x,z:v.z,yaw:yawTo(v.lx-v.x,v.lz-v.z),pitch:-.06,fov:66});applyCam();ren.render(scene,cam);const u=await shootPhoto(S.ui.q==='hoch'?300:90,r.n);if(!u)break;out.push([r.n,u])}}catch(e){console.error(e);ptFail();return}
+ Object.assign(eye,save);if(m==='tour')applyCam();else{const p=dollPose();fly(p,'doll')}
+ if(out.length)dlg('Foto-Rundgang',`<div class="gal">${out.map(([n,u])=>`<figure><img src="${u}" alt="${esc(n)}"><figcaption>${esc(n)}</figcaption></figure>`).join('')}</div><p class="note">Seitlich wischen. Bild gedrückt halten, um es zu sichern oder zu teilen.</p>`)}
+function ptFail(){$('#pbar').hidden=true;dlg('Realistisches Bild',`<p>Die realistische Bildberechnung konnte auf diesem Gerät nicht gestartet werden.</p><p class="note">Sie braucht eine Internetverbindung (Rechen-Bibliothek wird beim ersten Mal geladen) und einen Browser mit WebGL 2. Der normale Rundgang funktioniert weiter.</p>`)}
 
 /* ================= Bedienung ================= */
 let tab='waende',hist=[],last=JSON.stringify(S),draft=null,ctab='pal',fDraft=null,iDraft=null;
@@ -668,6 +692,8 @@ const A={
  mode:v=>{stopAuto();if(v==='doll'&&mode!=='doll'){const p=dollPose();fly(p,'doll')}else if(v==='tour'&&mode!=='tour')goRoom(curRoom)},
  go:v=>{stopAuto();goRoom(v)},
  auto:()=>{if(autoRunning())stopAuto();else runAuto()},
+ real:()=>dlg('Realistische Bilder',`<p>Die Ansicht wird mit echter Lichtberechnung neu gerechnet: Tageslicht durch die Dachfenster, indirektes Licht, weiche Schatten. Das dauert je nach Gerät eine Weile – das Bild wird dabei immer klarer, „Fertig“ beendet früher.</p><h3>Qualität</h3><div class="seg"><button data-act="pq" data-v="schnell" class="${S.ui.q==='hoch'?'':'on'}">Schnell</button><button data-act="pq" data-v="hoch" class="${S.ui.q==='hoch'?'on':''}">Hoch</button></div><div class="row wrap"><button class="btn pri" data-act="p1">Foto dieser Ansicht</button><button class="btn" data-act="ptour">Foto-Rundgang (alle Räume)</button></div><p class="note">Tipp: Für Abendstimmung vorher oben auf „Tag“ tippen.</p>`),
+ pq:v=>{S.ui.q=v;commit();A.real()},p1:()=>{A.close();stopAuto();onePhoto()},ptour:()=>{A.close();stopAuto();photoTour()},pfin:()=>{if(photo)photo.done(true)},pstop:()=>{if(photo)photo.done(false)},
  full:()=>setFull(!document.body.classList.contains('full')),
  night:()=>{setNight(!S.ui.night);commit()},
  pick:v=>{selSurf.has(v)?selSurf.delete(v):selSurf.add(v);if(selSurf.size===1||!draft)initDraft();renderPanel();hlSurf()},
